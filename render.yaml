@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: competency-assessment
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/count
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: competency-db
+          property: connectionString
+
+databases:
+  - name: competency-db
+    plan: free
