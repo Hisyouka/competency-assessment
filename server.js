@@ -142,6 +142,8 @@ app.get('/api/records', requireAuth, async (req, res) => {
       avg_potential: r.avg_potential,
       grid_position: r.grid_position,
       grid_name: r.grid_name,
+      comp_scores: r.comp_scores,
+      pot_scores: r.pot_scores,
       created_at: r.created_at
     }));
     res.json(summary);
