@@ -325,9 +325,9 @@ function buildCompTable() {
     [1,2,3,4].forEach(function(lv) {
       var L = compLevels.find(function(l){return l.lv===lv});
       var d = ind.desc && ind.desc[lv];
-      descHtml += '<div style="margin-bottom:2px;line-height:1.5;">'
-        + '<b style="color:#FF6B00;font-size:12px;">L'+lv+'（'+L.range[0]+'-'+L.range[1]+'分）</b>'
-        + '<span style="font-size:12px;color:#555;">：'+(d||'—')+'</span></div>';
+      descHtml += '<div style="display:flex;align-items:flex-start;margin-bottom:2px;line-height:1.5;">'
+        + '<b style="color:#FF6B00;font-size:12px;white-space:nowrap;flex-shrink:0;">L'+lv+'（'+L.range[0]+'-'+L.range[1]+'分）：</b>'
+        + '<span style="font-size:12px;color:#555;">'+(d||'—')+'</span></div>';
     });
     html += '<tr id="crow-'+idx+'"><td>'+ind.id+'</td><td style="font-weight:600;">'+ind.name+'</td>';
     html += '<td style="font-size:12px;color:#555;line-height:1.5;padding:6px 8px;">'+descHtml+'</td>';
