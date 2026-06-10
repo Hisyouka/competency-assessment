@@ -668,9 +668,30 @@ function showToast(msg) {
 function exportToCSV() {
   var records = window._cachedRecords || [];
   if (records.length === 0) { showToast('没有可导出的记录'); return; }
-  var csv = '\uFEFF评估类型,填表人,被考核人,评估日期,胜任力均分,潜力总分,九宫格定位\n';
+  // Build headers: basic + 11 comp + 20 pot
+  var headers = ['评估类型','填表人','被考核人','评估日期','胜任力均分','潜力总分','九宫格定位'];
+  compIndicators.forEach(function(ind) { headers.push(ind.name); });
+  potDims.forEach(function(dim, di) {
+    dim.items.forEach(function(_, ii) { headers.push(dim.name + '-' + (ii+1)); });
+  });
+  var csv = '\uFEFF' + headers.join(',') + '\n';
   records.forEach(function(r) {
-    csv += (r.assess_type || '') + ',' + (r.evaluator || '') + ',' + (r.emp_name || '') + ',' + (r.eval_date || '') + ',' + (r.avg_comp || '') + ',' + (r.avg_potential || '') + ',' + (r.grid_position || '') + '\n';
+    var row = [
+      r.assess_type || '', r.evaluator || '', r.emp_name || '', r.eval_date || '',
+      r.avg_comp || '', r.avg_potential || '', r.grid_name || ''
+    ];
+    // Competency scores
+    var cs = []; try { cs = typeof r.comp_scores === 'string' ? JSON.parse(r.comp_scores) : (r.comp_scores || []); } catch(e) {}
+    compIndicators.forEach(function(ind) {
+      var m = cs.find(function(c) { return c.id === ind.id || c.name === ind.name; });
+      row.push(m ? (m.score || '') : '');
+    });
+    // Potential scores
+    var ps = []; try { ps = typeof r.pot_scores === 'string' ? JSON.parse(r.pot_scores) : (r.pot_scores || []); } catch(e) {}
+    ps.forEach(function(dd) {
+      (dd.items || []).forEach(function(v) { row.push(v || ''); });
+    });
+    csv += row.join(',') + '\n';
   });
   downloadFile(csv, '胜任力评估记录.csv', 'text/csv;charset=utf-8;');
   showToast('CSV导出成功（' + records.length + '条）');
@@ -679,9 +700,24 @@ function exportToCSV() {
 function exportToExcel() {
   var records = window._cachedRecords || [];
   if (records.length === 0) { showToast('没有可导出的记录'); return; }
-  var rows = [['评估类型', '填表人', '被考核人', '评估日期', '胜任力均分', '潜力总分', '九宫格定位']];
+  // Same headers as CSV
+  var headers = ['评估类型','填表人','被考核人','评估日期','胜任力均分','潜力总分','九宫格定位'];
+  compIndicators.forEach(function(ind) { headers.push(ind.name); });
+  potDims.forEach(function(dim) { dim.items.forEach(function(_, ii) { headers.push(dim.name + '-' + (ii+1)); }); });
+  var rows = [headers];
   records.forEach(function(r) {
-    rows.push([r.assess_type || '', r.evaluator || '', r.emp_name || '', r.eval_date || '', r.avg_comp || '', r.avg_potential || '', r.grid_position || '']);
+    var row = [
+      r.assess_type || '', r.evaluator || '', r.emp_name || '', r.eval_date || '',
+      r.avg_comp || '', r.avg_potential || '', r.grid_name || ''
+    ];
+    var cs = []; try { cs = typeof r.comp_scores === 'string' ? JSON.parse(r.comp_scores) : (r.comp_scores || []); } catch(e) {}
+    compIndicators.forEach(function(ind) {
+      var m = cs.find(function(c) { return c.id === ind.id || c.name === ind.name; });
+      row.push(m ? (m.score || '') : '');
+    });
+    var ps = []; try { ps = typeof r.pot_scores === 'string' ? JSON.parse(r.pot_scores) : (r.pot_scores || []); } catch(e) {}
+    ps.forEach(function(dd) { (dd.items || []).forEach(function(v) { row.push(v || ''); }); });
+    rows.push(row);
   });
   var content = '\uFEFF' + rows.map(function(r) { return r.join(','); }).join('\n');
   downloadFile(content, '胜任力评估记录.xls', 'application/vnd.ms-excel;charset=utf-8;');
