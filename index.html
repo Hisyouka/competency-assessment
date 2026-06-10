@@ -120,10 +120,8 @@ tr:hover td { background: #FFFBF6; }
       <thead><tr>
         <th style="width:30px;">#</th>
         <th style="width:80px;">指标</th>
-        <th style="width:150px;">选择等级</th>
-        <th style="width:260px;">等级说明</th>
+        <th>评分说明</th>
         <th style="width:60px;">得分</th>
-        <th style="width:50px;">范围</th>
       </tr></thead>
       <tbody id="compBody"></tbody>
     </table>
@@ -320,44 +318,31 @@ function buildCompTable() {
   compIndicators.forEach(function(ind, idx) {
     if (ind.cat !== lastCat) {
       lastCat = ind.cat;
-      html += '<tr class="category-sep"><td colspan="6" style="font-weight:600;color:#FF6B00;font-size:13px;">'+ind.cat+'</td></tr>';
+      html += '<tr class="category-sep"><td colspan="4" style="font-weight:600;color:#FF6B00;font-size:13px;">'+ind.cat+'</td></tr>';
     }
-    var opts = '';
-    compLevels.forEach(function(l) { opts += '<option value="'+l.lv+'">'+l.label+'</option>'; });
-    html += '<tr id="crow-'+idx+'"><td>'+ind.id+'</td><td>'+ind.name+'</td>';
-    html += '<td><select class="level-select" id="csel-'+idx+'" onchange="onCompLevel('+idx+')"><option value="">- '+ind.name+' -</option>'+opts+'</select></td>';
-    html += '<td id="cdesc-'+idx+'" style="font-size:11px;color:#888;line-height:1.5;max-width:260px;">—</td>';
-    html += '<td><input type="number" class="score-input" id="cscore-'+idx+'" min="0" max="10" step="0.5" placeholder="0-10" onchange="onCompScore('+idx+')" disabled></td>';
-    html += '<td id="crng-'+idx+'" style="color:#ccc;text-align:center;font-size:12px;">-</td></tr>';
+    // Build description block: all 4 levels with their ranges and descriptions
+    var descHtml = '';
+    [1,2,3,4].forEach(function(lv) {
+      var L = compLevels.find(function(l){return l.lv===lv});
+      var d = ind.desc && ind.desc[lv];
+      descHtml += '<div style="margin-bottom:2px;line-height:1.5;">'
+        + '<b style="color:#FF6B00;font-size:12px;">L'+lv+'（'+L.range[0]+'-'+L.range[1]+'分）</b>'
+        + '<span style="font-size:12px;color:#555;">：'+(d||'—')+'</span></div>';
+    });
+    html += '<tr id="crow-'+idx+'"><td>'+ind.id+'</td><td style="font-weight:600;">'+ind.name+'</td>';
+    html += '<td style="font-size:12px;color:#555;line-height:1.5;padding:6px 8px;">'+descHtml+'</td>';
+    html += '<td><input type="number" class="score-input" id="cscore-'+idx+'" min="0" max="10" step="0.5" placeholder="0-10" onchange="onCompScore('+idx+')"></td></tr>';
   });
   tbody.innerHTML = html;
 }
 
-function onCompLevel(idx) {
-  var sel = document.getElementById('csel-'+idx), inp = document.getElementById('cscore-'+idx);
-  var rng = document.getElementById('crng-'+idx), desc = document.getElementById('cdesc-'+idx);
-  var lv = parseInt(sel.value);
-  if (!lv) {
-    inp.value = ''; inp.disabled = true; inp.className = 'score-input';
-    rng.textContent = '-'; rng.style.color = '#ccc';
-    desc.textContent = '—'; desc.style.color = '#ccc';
-  } else {
-    var L = compLevels.find(function(l){return l.lv===lv});
-    rng.textContent = L.range[0]+'-'+L.range[1]; rng.style.color = '#FF6B00';
-    inp.disabled = false;
-    var ind = compIndicators[idx], d = ind.desc && ind.desc[lv];
-    desc.textContent = d || '—'; desc.style.color = d ? '#333' : '#ccc';
-  }
-  updateCompAvgs();
-}
-
 function onCompScore(idx) {
-  var sel = document.getElementById('csel-'+idx), inp = document.getElementById('cscore-'+idx);
-  var lv = parseInt(sel.value), sc = parseFloat(inp.value);
-  if (lv && !isNaN(sc)) {
-    var L = compLevels.find(function(l){return l.lv===lv});
-    inp.className = (sc < L.range[0] || sc > L.range[1]) ? 'score-input error' : 'score-input valid';
-  } else { inp.className = 'score-input'; }
+  var inp = document.getElementById('cscore-'+idx), sc = parseFloat(inp.value);
+  if (isNaN(sc) || sc < 0 || sc > 10) {
+    inp.className = 'score-input error';
+  } else {
+    inp.className = 'score-input valid';
+  }
   updateCompAvgs();
 }
 
@@ -462,12 +447,9 @@ function validateBeforeSubmit() {
   if (!evaluator) errors.push('请填写【填表人】');
   if (assessType==='superior'&&!empName) errors.push('上级评估请填写【被考核人姓名】');
   compIndicators.forEach(function(ind,idx){
-    var lv = parseInt(document.getElementById('csel-'+idx).value)||0;
     var sc = parseFloat(document.getElementById('cscore-'+idx).value);
-    if (!lv) { errors.push('【'+ind.name+'】未选择等级'); return; }
     if (isNaN(sc)) { errors.push('【'+ind.name+'】未填写得分'); return; }
-    var L = compLevels.find(function(l){return l.lv===lv});
-    if (sc<L.range[0]||sc>L.range[1]) errors.push('【'+ind.name+'】得分 '+sc+' 不在等级范围（'+L.range[0]+'-'+L.range[1]+'）内');
+    if (sc<0||sc>10) errors.push('【'+ind.name+'】得分 '+sc+' 不在0-10范围内');
   });
   potDims.forEach(function(dim,di){
     dim.items.forEach(function(item,ii){
@@ -479,7 +461,7 @@ function validateBeforeSubmit() {
 
 function collectFullData() {
   var compScores = compIndicators.map(function(ind, idx) {
-    return {id:ind.id,name:ind.name,cat:ind.cat,level:document.getElementById('csel-'+idx).value,score:document.getElementById('cscore-'+idx).value};
+    return {id:ind.id,name:ind.name,cat:ind.cat,score:document.getElementById('cscore-'+idx).value};
   });
   var potScores = potDims.map(function(dim, di) {
     var items=[],total=0,n=dim.items.length;
@@ -626,7 +608,6 @@ async function loadRecord(id) {
     document.getElementById('evaluator').value = data.evaluator || '';
     document.getElementById('evalDate').value = data.evalDate || '';
     if (data.compScores) data.compScores.forEach(function(cs, idx) {
-      if (cs.level) { document.getElementById('csel-' + idx).value = cs.level; onCompLevel(idx); }
       if (cs.score) { document.getElementById('cscore-' + idx).value = cs.score; onCompScore(idx); }
     });
     if (data.potScores) data.potScores.forEach(function(ps, di) {
@@ -722,14 +703,8 @@ function resetAll() {
   document.getElementById('empName').value = '';
   document.getElementById('evaluator').value = '';
   compIndicators.forEach(function(_, idx) {
-    document.getElementById('csel-' + idx).value = '';
     document.getElementById('cscore-' + idx).value = '';
-    document.getElementById('cscore-' + idx).disabled = true;
     document.getElementById('cscore-' + idx).className = 'score-input';
-    document.getElementById('crng-' + idx).textContent = '-';
-    document.getElementById('crng-' + idx).style.color = '#ccc';
-    document.getElementById('cdesc-' + idx).textContent = '—';
-    document.getElementById('cdesc-' + idx).style.color = '#ccc';
   });
   potDims.forEach(function(dim, di) { var n = dim.items.length; for (var ii = 0; ii < n; ii++) document.getElementById('pot-' + di + '-' + ii).value = ''; });
   updateCompAvgs(); updatePotential();
